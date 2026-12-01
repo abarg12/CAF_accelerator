@@ -120,10 +120,11 @@ latency. Set `CAF_FREQ_BINS` to build a different size:
 
     CAF_FREQ_BINS=256 vitis-run --mode hls --tcl run_hls.tcl
 
-The baseline takes an estimated 21.6 million cycles (216 ms at 100 MHz) for
-256 bins, counting real loop trip counts. Its synthesis report says 1.7
-billion, but that is a worst case that multiplies the maximum trip counts of
-both FFT loops. It has not been co-simulated yet.
+Co-simulation of the 8 bin build takes 669,881 cycles (6.70 ms at 100 MHz),
+which extrapolates to about 20.4 million cycles (204 ms) for 256 bins. Use the
+co-simulated latency, not the one in the synthesis report: that one is a worst
+case that multiplies the maximum trip counts of both FFT loops, and is 84
+times too high.
 
 The testbench also runs without Vitis:
 
@@ -164,8 +165,32 @@ In C simulation with g++, the largest difference from the double precision
 reference is 3.2e-6 for opt1 and 3.7e-4 for opt2 and opt3 (256 bins, tolerance
 1e-3). Over 100 runs of the paper-like scenario, quantized to 8 bits, opt2 and
 opt3 differ from the Python CAF by at most 0.45% of the map's peak. Their
-outputs are identical to each other bit for bit. None of the three has been
-synthesized or co-simulated yet.
+outputs are identical to each other bit for bit.
+
+### Results
+
+Measured with Vitis 2025.1 for 8 Doppler bins at 100 MHz (November 30, 2026).
+Cycles are from C/RTL co-simulation, which all four designs pass. Resources are
+synthesis estimates for the xc7z020, before place and route.
+
+| Design | Cycles | Time | Speedup | DSP | LUT | FF | BRAM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `baseline` | 669,881 | 6.699 ms | 1.0x | 88 (40%) | 20,099 (37%) | 11,660 (10%) | 8 (2%) |
+| `opt1_butterflies` | 117,351 | 1.174 ms | 5.7x | 66 (30%) | 14,411 (27%) | 8,539 (8%) | 18 (6%) |
+| `opt2_fixed_point` | 25,487 | 0.255 ms | 26.3x | 12 (5%) | 3,054 (5%) | 2,044 (1%) | 13 (4%) |
+| `opt3_parallel_bins` (8 lanes) | 6,390 | 0.064 ms | 104.8x | 96 (43%) | 16,776 (31%) | 9,389 (8%) | 76 (27%) |
+
+Every pipelined loop in the three optimizations reaches II=1, and the
+estimated Fmax is about 138 MHz for all four designs.
+
+Extrapolated to 256 bins, the designs take about 204 ms, 37 ms, 7.7 ms, and
+1.5 ms. For comparison, the Python baseline takes 4.05 ms on an Intel Core 7
+240H laptop, and the paper's PYNQ-Z2 core takes 6.127 ms. The paper's time is
+measured on the board, while these are simulated, with no AXI interfaces or
+data transfer, so the two are not like for like.
+
+In opt3, writing the output map takes about 43% of the cycles, because it is
+written one value per cycle.
 
 ### Running them
 
