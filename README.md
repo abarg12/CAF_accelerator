@@ -86,11 +86,7 @@ Each HLS design lives in its own folder under `hls/`, with its own copy of
 the sources, its own `run_hls.tcl`, and its own Vitis project, so every
 version stays buildable and its results can be compared side by side. To
 start an optimization, copy the sources of the version it builds on into a
-new folder, rename the project in its `run_hls.tcl`, and make the changes
-there:
-
-    mkdir hls/pipeline_dft
-    cp hls/baseline/*.cpp hls/baseline/*.h hls/baseline/run_hls.tcl hls/pipeline_dft/
+new folder and make the changes there.
 
 The Vitis HLS baseline in `hls/baseline/` is a direct C++ port of the Python reference
 model, with no HLS pragmas. It gives the starting latency and resource numbers
@@ -124,79 +120,20 @@ latency. Set `CAF_FREQ_BINS` to build a different size:
 
     CAF_FREQ_BINS=256 vitis-run --mode hls --tcl run_hls.tcl
 
+The baseline takes an estimated 21.6 million cycles (216 ms at 100 MHz) for
+256 bins, counting real loop trip counts. Its synthesis report says 1.7
+billion, but that is a worst case that multiplies the maximum trip counts of
+both FFT loops. It has not been co-simulated yet.
+
 The testbench also runs without Vitis:
 
     g++ -o caf_test caf.cpp fft.cpp caf_test.cpp && ./caf_test
 
-## HLS optimized design
-
-`hls/optimized/` computes the same range-Doppler map with the same
-top-level interface and testbench as the baseline. It is built and run the
-same way, from its own folder, into `caf_optimized.proj`. It uses
-`hls::stream`, so unlike the baseline its testbench needs Vitis (`vitis-run`
-C simulation) rather than plain g++.
-
-| File | Purpose |
-| --- | --- |
-| `hls/optimized/caf.cpp` | Top function `cross_ambiguity` as a dataflow pipeline of five processes |
-| `hls/optimized/fft.cpp` | Streaming radix-2 FFT with one butterfly per cycle |
-| `hls/optimized/twiddles.h` | Twiddle factor ROM, written by `gen_twiddles.py` |
-| `hls/optimized/caf.h` | Sizes, data types, and prototypes |
-| `hls/optimized/caf_test.cpp` | Same self checking testbench as the baseline |
-| `hls/optimized/run_hls.tcl` | Same flow as the baseline, project `caf_optimized.proj` |
-
-The optimizations, against the baseline synthesis report:
-
-1. **Twiddle factor ROM.** The baseline calls `std::cos` and `std::sin`
-   (28 cycles each) for every butterfly group. The optimized FFT reads
-   precomputed twiddles from a 128 entry ROM.
-2. **Pipelined butterflies.** The baseline's butterfly loop runs at II=25,
-   because the tool cannot prove that butterflies in one stage use different
-   samples. Each stage is now one loop over all 128 butterflies at II=1, with
-   a `dependence` pragma that states this.
-3. **Banked FFT memory.** A butterfly reads and writes two samples, which
-   needs four memory ports per cycle. The samples are split into two banks by
-   the parity of their index. The two inputs of a butterfly differ in one
-   bit, so they are always in different banks, and each bank needs only one
-   read and one write per cycle.
-4. **Free bit reversal.** Samples are written to their bit reversed address
-   while the frame is loaded, instead of in a separate pass.
-5. **Pipelined frequency shift, multiply, and output.** Every loop runs at
-   II=1, and the divide by N^2 is a multiply by the exact power of two 1/N^2.
-6. **Dataflow across Doppler bins.** Frequency shift, forward FFT, spectrum
-   multiply, inverse FFT, and output are separate processes connected by
-   streams, each looping over the Doppler bins. Different bins are in
-   different processes at the same time.
-7. **Shared FFT cores.** The transmit FFT goes through the forward FFT core
-   as frame 0, before the shifted receive frames, so the design has two FFT
-   cores instead of three. The inverse FFT uses the same code as the forward
-   one, through IFFT(X) = conj(FFT(conj(X))).
-
-The slowest process is each FFT, which takes about 256 cycles to load a
-frame, 8 x (128 + pipeline depth) cycles for the stages, and 256 cycles to
-write the result, so about 1,722 cycles per Doppler bin if nothing stalls.
-
-As built, it does stall. C/RTL co-simulation of the 8 bin build measures
-26,911 cycles, against 15,564 in the synthesis report. The multiply loop is
-a stalling pipeline: when its input stream runs dry it freezes with the last
-samples of a frame still inside, so the inverse FFT has to wait for the next
-frame, and the two FFTs mostly take turns. A cycle model of this predicts
-27,187 cycles at 8 bins (1% above co-simulation) and about 3,150 cycles per
-extra bin, so about 0.81 million cycles (8.1 ms at 100 MHz) for 256 bins. In
-the model, `#pragma HLS pipeline II=1 style=flp` on `multiply_loop`, or
-streams at least 256 deep, brings that to about 0.44 million cycles
-(4.4 ms). Neither has been tried in Vitis yet.
-
-For comparison, the baseline takes an estimated 21.6 million cycles for 256
-bins, counting real loop trip counts. Its synthesis report says 1.7 billion,
-but that is a worst case that multiplies the maximum trip counts of both FFT
-loops. The baseline has not been co-simulated.
-
 ## The three optimizations
 
-These three folders are the main line of the project. Each one starts from the
-one before it and adds one optimization, so together they show what each
-step contributes. Each has its own sources, testbench, and Vitis project.
+Each of these three folders starts from the one before it, the first from the
+baseline, and adds one optimization, so together they show what each step
+contributes. Each has its own sources, testbench, and Vitis project.
 
 | Folder | Adds |
 | --- | --- |

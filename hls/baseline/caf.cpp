@@ -9,8 +9,8 @@
  *     X(v) = IFFT( conj(FFT(x)) * FFT(y * exp(2j*pi*v*m / Fs)) ) / N
  *
  * There are no HLS pragmas here on purpose. This version gives us the
- * starting latency and resource numbers that later optimizations
- * (pipelining, dataflow, the Xilinx FFT IP) are measured against.
+ * starting latency and resource numbers that the optimizations in the other
+ * folders are measured against.
  *
  * The FFT in fft.cpp is adapted from https://github.com/KastnerRG/pp4fpgas
  */

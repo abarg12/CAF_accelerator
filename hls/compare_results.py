@@ -30,7 +30,7 @@ def design_results(project):
     # The output map has one address per range-Doppler bin
     port = re.search(r"range_doppler_map_address0\s*\|\s*out\s*\|\s*(\d+)", synthesis)
     result["bins"] = 2 ** int(port.group(1)) // NUM_OF_SAMPLES if port else None
-    top = re.search(r"^\s*\|\s*\+ cross_ambiguity\*?\s.*$", synthesis, re.M)
+    top = re.search(r"^\s*\|\s*\+ cross_ambiguity\s.*$", synthesis, re.M)
     if top:
         cells = [cell.strip() for cell in top.group(0).strip().strip("|").split("|")]
         # ..., BRAM, DSP, FF, LUT, URAM
