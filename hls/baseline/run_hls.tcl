@@ -2,7 +2,9 @@
 #
 #   vitis-run --mode hls --tcl run_hls.tcl
 #
-# Runs C simulation, C synthesis, and C/RTL co-simulation in caf_baseline.proj.
+# Runs C simulation, C synthesis, and C/RTL co-simulation in caf_<n>bins.proj,
+# where <n> is the number of Doppler bins, so running one size does not erase
+# the results of another.
 #
 # The design is built with 8 Doppler bins instead of the full 256, because
 # co-simulating all 256 bins takes hours in the RTL simulator. Every Doppler
@@ -16,7 +18,7 @@ if {[info exists ::env(CAF_FREQ_BINS)]} {
 }
 set cflags "-DNUM_OF_FREQ_BINS=$freq_bins"
 
-open_project caf_baseline.proj -reset
+open_project caf_${freq_bins}bins.proj -reset
 add_files caf.cpp -cflags $cflags
 add_files fft.cpp -cflags $cflags
 add_files -tb caf_test.cpp -cflags $cflags

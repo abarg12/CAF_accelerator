@@ -111,9 +111,11 @@ From the `hls/baseline/` folder:
     vitis-run --mode hls --tcl run_hls.tcl
 
 This runs C simulation, C synthesis, and C/RTL co-simulation in
-`caf_baseline.proj`. The synthesis report is in
-`caf_baseline.proj/solution/syn/report/csynth.rpt` and the measured latency
-in `caf_baseline.proj/solution/sim/report/cross_ambiguity_cosim.rpt`.
+`caf_8bins.proj`. The synthesis report is in
+`caf_8bins.proj/solution/syn/report/csynth.rpt` and the measured latency
+in `caf_8bins.proj/solution/sim/report/cross_ambiguity_cosim.rpt`. Each
+number of Doppler bins gets its own project, so a new size does not erase the
+results of another.
 
 The design is built with 8 Doppler bins instead of 256, because
 co-simulating all 256 bins takes hours. Every Doppler bin does the same work,
@@ -232,13 +234,14 @@ synthesized or co-simulated yet.
 
 From `hls/`, with Vitis set up:
 
-    ./run_all.sh                      # all three, 8 Doppler bins
+    ./run_all.sh                      # all three and the baseline, 8 bins
     ./run_all.sh opt2_fixed_point     # only the folders named
     python3 compare_results.py        # every design's results in one table
 
 `CAF_FREQ_BINS` sets the number of Doppler bins and `CAF_LANES` the number of
 lanes in opt3, for example `CAF_FREQ_BINS=256 ./run_all.sh
-opt3_parallel_bins`. Each combination gets its own project folder, so a new
+opt3_parallel_bins`. For large sizes, name the folders to run, since
+co-simulating the baseline or opt1 with 256 bins takes hours. Each combination gets its own project folder, so a new
 run does not erase the results of another.
 
 ## References
