@@ -172,10 +172,76 @@ The optimizations, against the baseline synthesis report:
 
 The slowest process is each FFT, which takes about 256 cycles to load a
 frame, 8 x (128 + pipeline depth) cycles for the stages, and 256 cycles to
-write the result, so roughly 1,700 to 1,800 cycles per Doppler bin. For 256
-bins that is about 0.45 million cycles, against about 1.7 billion for the
-baseline.
+write the result, so about 1,722 cycles per Doppler bin if nothing stalls.
 
+As built, it does stall. C/RTL co-simulation of the 8 bin build measures
+26,911 cycles, against 15,564 in the synthesis report. The multiply loop is
+a stalling pipeline: when its input stream runs dry it freezes with the last
+samples of a frame still inside, so the inverse FFT has to wait for the next
+frame, and the two FFTs mostly take turns. A cycle model of this predicts
+27,187 cycles at 8 bins (1% above co-simulation) and about 3,150 cycles per
+extra bin, so about 0.81 million cycles (8.1 ms at 100 MHz) for 256 bins. In
+the model, `#pragma HLS pipeline II=1 style=flp` on `multiply_loop`, or
+streams at least 256 deep, brings that to about 0.44 million cycles
+(4.4 ms). Neither has been tried in Vitis yet.
+
+For comparison, the baseline takes an estimated 21.6 million cycles for 256
+bins, counting real loop trip counts. Its synthesis report says 1.7 billion,
+but that is a worst case that multiplies the maximum trip counts of both FFT
+loops. The baseline has not been co-simulated.
+
+## The three optimizations
+
+These three folders are the main line of the project. Each one starts from the
+one before it and adds one optimization, so together they show what each
+step contributes. Each has its own sources, testbench, and Vitis project.
+
+| Folder | Adds |
+| --- | --- |
+| `hls/opt1_butterflies/` | One butterfly per cycle (II=1) |
+| `hls/opt2_fixed_point/` | Fixed point arithmetic and 8 bit inputs |
+| `hls/opt3_parallel_bins/` | Several Doppler bins computed in parallel |
+
+1. **Butterflies at II=1.** The baseline starts a butterfly every 25 cycles.
+   Reaching II=1 takes three changes together: a `dependence` pragma, samples
+   split into two memory banks so that a butterfly's inputs never compete for
+   a port, and a twiddle ROM. Samples are loaded at their bit reversed
+   address, so there is no bit reversal pass. The rest is still the baseline's:
+   float, and `std::cos` and `std::sin` in the frequency shift.
+2. **Fixed point and 8 bit inputs.** Inputs are 8 bits, like an RTL-SDR's
+   ADC, and the core uses 18 bits, which fits the DSP48 multiplier. The
+   frequency shift reads cos and sin from a table, so it can also start a
+   sample every cycle. The forward FFT halves its values in every stage and
+   the inverse FFT does not scale, which keeps every value below 2; the
+   formats and the reason are in `caf.h`. Inputs must stay within +/-127/128.
+   `doppler_step` replaces the `freq_step` and `sample_rate` arguments, so the
+   core has no float arithmetic.
+3. **Parallel Doppler bins.** Doppler bins are independent, so `NUM_OF_LANES`
+   of them (8 by default) are computed at once. The lanes run in step and
+   share the counters, addresses, twiddle ROM, and input reads. The output
+   map is still written one value per cycle.
+
+In C simulation with g++, the largest difference from the double precision
+reference is 3.2e-6 for opt1 and 3.7e-4 for opt2 and opt3 (256 bins, tolerance
+1e-3). Over 100 runs of the paper-like scenario, quantized to 8 bits, opt2 and
+opt3 differ from the Python CAF by at most 0.45% of the map's peak. Their
+outputs are identical to each other bit for bit. None of the three has been
+synthesized or co-simulated yet.
+
+### Running them
+
+From `hls/`, with Vitis set up:
+
+    ./run_all.sh                      # all three, 8 Doppler bins
+    ./run_all.sh opt2_fixed_point     # only the folders named
+    python3 compare_results.py        # every design's results in one table
+
+`CAF_FREQ_BINS` sets the number of Doppler bins and `CAF_LANES` the number of
+lanes in opt3, for example `CAF_FREQ_BINS=256 ./run_all.sh
+opt3_parallel_bins`. Each combination gets its own project folder, so a new
+run does not erase the results of another.
+
+## References
 
 - C. D. Long, T. Brant, L. Brand, and J. D. Ouellette, "Hardware-in-the-Loop
   Simulation with PYNQ for Radar Applications," Proceedings of the 15th GNU
