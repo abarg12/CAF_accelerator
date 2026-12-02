@@ -183,9 +183,23 @@ synthesis estimates for the xc7z020, before place and route.
 Every pipelined loop in the three optimizations reaches II=1, and the
 estimated Fmax is about 138 MHz for all four designs.
 
-Extrapolated to 256 bins, the designs take about 204 ms, 37 ms, 7.7 ms, and
-1.5 ms. For comparison, the Python baseline takes 4.05 ms on an Intel Core 7
-240H laptop, and the paper's PYNQ-Z2 core takes 6.127 ms. The paper's time is
+The full 256 x 256 map, also from C/RTL co-simulation (December 1, 2026):
+
+| Design | Cycles | Time | DSP | LUT | FF | BRAM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `opt1_butterflies` | 3,702,439 | 37.02 ms | 66 (30%) | 14,417 (27%) | 8,559 (8%) | 18 (6%) |
+| `opt2_fixed_point` | 765,519 | 7.66 ms | 14 (6%) | 3,060 (5%) | 2,064 (1%) | 13 (4%) |
+| `opt3_parallel_bins`, 2 lanes | 417,231 | 4.17 ms | 26 (11%) | 5,159 (9%) | 3,334 (3%) | 22 (7%) |
+| `opt3_parallel_bins`, 4 lanes | 242,319 | 2.42 ms | 50 (22%) | 9,153 (17%) | 5,437 (5%) | 40 (14%) |
+| `opt3_parallel_bins`, 8 lanes | 154,863 | 1.55 ms | 98 (44%) | 16,862 (31%) | 9,587 (9%) | 76 (27%) |
+| `opt3_parallel_bins`, 16 lanes | 111,135 | 1.11 ms | 194 (88%) | 32,252 (60%) | 18,079 (16%) | 148 (52%) |
+
+The baseline's 256 bin co-simulation has not finished. Extended from its 8 bin
+run, it takes about 20.4 million cycles (204 ms); the same method predicted
+the opt1 and opt2 cycle counts above exactly.
+
+For comparison, the Python baseline takes 4.05 ms on an Intel Core 7 240H
+laptop, and the paper's PYNQ-Z2 core takes 6.127 ms. The paper's time is
 measured on the board, while these are simulated, with no AXI interfaces or
 data transfer, so the two are not like for like.
 
