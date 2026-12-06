@@ -7,3 +7,6 @@ hls/**/*.proj/
 hls/**/caf_test
 *.log
 range_doppler_map_cuts.png
+vivado/caf_vivado/
+vivado/.Xil/
+*.jou

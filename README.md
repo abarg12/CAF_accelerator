@@ -220,6 +220,31 @@ opt3_parallel_bins`. For large sizes, name the folders to run, since
 co-simulating the baseline or opt1 with 256 bins takes hours. Each combination gets its own project folder, so a new
 run does not erase the results of another.
 
+## Running on the board
+
+`hls/board/` is `opt3_parallel_bins` (256 bins, 8 lanes) with AXI interfaces,
+so the PYNQ-Z2's ARM can run it, as in Lab 3. The signals (four int8 arrays of
+256 samples, values times 128) and the map (int32, the 18 bit value sign
+extended, divided by 2^16) are in DDR (`m_axi`), and the buffer addresses,
+`doppler_step`, and start/done are `s_axi_control` registers. The map is
+written column major, one burst per Doppler column. The computation is the
+same as opt3's, bit for bit.
+
+| File | Purpose |
+| --- | --- |
+| `hls/board/run_hls.tcl` | C simulation, synthesis, co-simulation (skip with `CAF_SKIP_COSIM=1`), and IP export |
+| `vivado/build.tcl` | Zynq PS + the IP at 100 MHz; writes `board/caf.bit`, `board/caf.hwh`, and `vivado/reports/` |
+| `board/caf_host.ipynb` | PYNQ notebook: runs the paper-like scenario on the FPGA, checks every value against the Python CAF, times both on the ARM, and plots the maps |
+
+Steps (on a machine with Vitis and Vivado 2025.1):
+
+    cd hls/board && vitis-run --mode hls --tcl run_hls.tcl
+    cd ../../vivado && vivado -mode batch -source build.tcl
+
+Then copy `board/` (`caf.bit`, `caf.hwh`, `caf_host.ipynb`) and `baseline/`
+to the board, for example into one folder under `/home/xilinx/jupyter_notebooks/`,
+and run the notebook.
+
 ## References
 
 - C. D. Long, T. Brant, L. Brand, and J. D. Ouellette, "Hardware-in-the-Loop
