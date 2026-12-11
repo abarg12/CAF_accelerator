@@ -3,20 +3,21 @@
 FPGA acceleration of the radar Cross Ambiguity Function (CAF) with Vitis HLS,
 for the PYNQ-Z2, compared against a Python CPU baseline.
 
-| Folder | Contents |
-| --- | --- |
-| `baseline/` | Python CAF (`caf_baseline.py`) and the scenario and CPU benchmark (`run_baseline.py`) |
-| `tests/` | Tests for the Python CAF |
-| `hls/` | One folder per HLS design: `baseline`, `opt1_butterflies`, `opt2_fixed_point`, `opt3_parallel_bins`, and `board` (opt3 with AXI interfaces) |
-| `vivado/` | Vivado script that builds the bitstream |
-| `board/` | Bitstream, hardware handoff, and PYNQ notebook for the board |
+- `baseline/`: Python CAF (`caf_baseline.py`) and the scenario and CPU benchmark (`run_baseline.py`)
+- `tests/`: tests for the Python CAF
+- `hls/`: one folder per HLS design: `baseline`, `opt1_butterflies`, `opt2_fixed_point`,
+  `opt3_parallel_bins`, and `board` (opt3 with AXI interfaces)
+- `vivado/`: Vivado script that builds the bitstream
+- `board/`: bitstream, hardware handoff, and PYNQ notebook for the board
+- `board_results/`: results of a run on the board: the notebook with its outputs, the
+  bitstream and Python files it used, and the range-Doppler maps
 
 ## Python baseline
 
 Create the environment once, from the repo root:
 
     python3 -m venv .venv
-    source .venv/bin/activate        # Windows: .venv\Scripts\activate
+    source .venv/bin/activate
     pip install -r requirements.txt
 
 Then, with the environment activated:
@@ -29,8 +30,8 @@ Use `--no-plot` to only run the benchmark, or `--output <name>.png` to rename th
 
 ## HLS designs
 
-Needs Vitis HLS 2025.1. Each design runs C simulation, C synthesis, and C/RTL
-co-simulation for the xc7z020 at 100 MHz. To run one design, from its folder:
+Each design runs C simulation, C synthesis, and C/RTL co-simulation for the
+xc7z020 at 100 MHz. To run one design, from its folder:
 
     cd hls/opt2_fixed_point
     vitis-run --mode hls --tcl run_hls.tcl
@@ -43,11 +44,9 @@ To run several and compare them, from `hls/`:
 
 Options, set as environment variables:
 
-| Variable | Default | Effect |
-| --- | --- | --- |
-| `CAF_FREQ_BINS` | 8 | Number of Doppler bins (the board design is always 256) |
-| `CAF_LANES` | 8 | Bins computed in parallel (opt3 and board); the bins must be a multiple of it |
-| `CAF_SKIP_COSIM` | unset | Set to 1 to skip co-simulation (board only) |
+- `CAF_FREQ_BINS`: number of Doppler bins (default 8; the board design is always 256)
+- `CAF_LANES`: bins computed in parallel, for opt3 and board (default 8); the bins must be a multiple of it
+- `CAF_SKIP_COSIM=1`: skip co-simulation (board only)
 
 For example, the full 256 x 256 map with 16 lanes:
 
@@ -62,14 +61,7 @@ Read latency from co-simulation (`<project>/solution/sim/report/cross_ambiguity_
 not from the synthesis report, which gives a worst case. `compare_results.py`
 does this.
 
-The baseline's testbench also builds without Vitis:
-
-    cd hls/baseline
-    g++ -o caf_test caf.cpp fft.cpp caf_test.cpp && ./caf_test
-
 ## Board (PYNQ-Z2)
-
-Build the IP and the bitstream (Vitis HLS and Vivado 2025.1):
 
     cd hls/board && vitis-run --mode hls --tcl run_hls.tcl
     cd ../../vivado && vivado -mode batch -source build.tcl
